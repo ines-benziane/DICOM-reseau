@@ -139,11 +139,6 @@ class FindData:
         ds.QueryRetrieveLevel = "STUDY"
         ds.StudyInstanceUID = study_instance_uid
         
-        # ds.SeriesInstanceUID = ''
-        # ds.SeriesDescription = ''
-        # ds.SeriesNumber = ''
-        # ds.Modality = ''
-        # ds.NumberOfSeriesRelatedInstances = ''
         
         self.sop_class = StudyRootQueryRetrieveInformationModelFind
         

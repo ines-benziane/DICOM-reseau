@@ -11,16 +11,18 @@ logger = logging.getLogger(__name__)
 class GetData:
     MAX_CONTEXTS = 127
     SUCCESS_STATUS = 0x0000
-    QUERY_LEVEL_SERIES = 'SERIES'
     
-    def __init__(self, output_dir, config, ae_factory=None):
+    def __init__(self, output_dir, config, query_level, ae_factory=None):
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(exist_ok=True)
         self.config = config
         self.ae_factory = ae_factory if ae_factory is not None else self._default_ae_factory
         self._setup_ae()
         self.pseudonymizer = DicomPseudonymizer()
-
+        if query_level == "study":
+            self.query_level = "STUDY"
+        elif query_level == "series":
+            self.query_level = "SERIES"
     def _default_ae_factory(self):
         """Default factory - injection"""
         return AE(ae_title=self.config.CALLING_AET)
@@ -68,9 +70,13 @@ class GetData:
     def _build_query_dataset(self):
         """Build dataset request"""
         ds = Dataset()
-        ds.QueryRetrieveLevel = self.QUERY_LEVEL_SERIES
-        ds.SeriesInstanceUID = self.target_series_uid
+        ds.QueryRetrieveLevel = self.query_level
+        if self.query_level == "SERIES" : 
+            ds.SeriesInstanceUID = self.target_uid
+        elif self.query_level == "STUDY" : 
+            ds.StudyInstanceUID = self.target_uid
         return ds
+        
 
     def _handle_store(self, event):
         """Handle incoming DICOM store request"""
@@ -78,20 +84,43 @@ class GetData:
         ds = self.pseudonymizer.pseudonymize_file(event.dataset)
         # ds = event.dataset
         ds.file_meta = event.file_meta
-        
-        if ds.SeriesInstanceUID == self.target_series_uid:
-            filename = f"{ds.SOPInstanceUID}.dcm"
-
-            self._save_dicom_file(ds, filename)
-            self.files_received += 1
+        if ds.SeriesInstanceUID == self.target_uid:
+                series_dir = self.output_dir / ds.SeriesInstanceUID
+                series_dir.mkdir(exist_ok=True)
+                
+                filename = f"{ds.SOPInstanceUID}.dcm"
+                self._save_dicom_file(ds, filename, series_dir)
+                self.files_received += 1
         else:
             logger.warning(f"Image ignored (different series): {ds.SeriesInstanceUID}")
+
+        # if self.query_level == "SERIES":
+        #     if ds.SeriesInstanceUID == self.target_uid:
+        #         series_dir = self.output_dir / ds.SeriesInstanceUID
+        #         series_dir.mkdir(exist_ok=True)
+                
+        #         filename = f"{ds.SOPInstanceUID}.dcm"
+        #         self._save_dicom_file(ds, filename, series_dir)
+        #         self.files_received += 1
+        #     else:
+        #         logger.warning(f"Image ignored (different series): {ds.SeriesInstanceUID}")
+
+        # elif self.query_level == "STUDY":
+        #     if ds.StudyInstanceUID == self.target_uid:
+        #         series_dir = self.output_dir / ds.SeriesInstanceUID
+        #         series_dir.mkdir(exist_ok=True)
+                
+        #         filename = f"{ds.SOPInstanceUID}.dcm"
+        #         self._save_dicom_file(ds, filename, series_dir)
+        #         self.files_received += 1
+        #     else:
+        #         logger.warning(f"Image ignored (different study): {ds.StudyInstanceUID}")
         
         return self.SUCCESS_STATUS
 
-    def retrieve_data(self, series_instance_uid):
+    def retrieve_data(self, instance_uid):
         """Principal entry point"""
-        self.target_series_uid = series_instance_uid
+        self.target_uid = instance_uid
         self.files_received = 0
         
         try:
@@ -101,9 +130,11 @@ class GetData:
         except Exception as e:
             logger.error(f"Retrieval failed: {str(e)}")
             return False
-
-    def _save_dicom_file(self, dataset, filename):
+                
+    def _save_dicom_file(self, dataset, filename, target_dir=None):
         """Centralise and save"""
-        filepath = self.output_dir / filename
+        if target_dir is None:
+            target_dir = self.output_dir
+        filepath = target_dir / filename
         dataset.save_as(filepath, write_like_original=False)
         logger.info(f"File received: {filename}")

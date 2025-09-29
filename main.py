@@ -8,6 +8,8 @@ import signal
 import sys
 import argparse
 from cli_action.download_action import DownloadAction
+import time
+
 
 # debug_logger()
 
@@ -32,6 +34,8 @@ def main():
         parser.add_argument("-second_value", help = "Second value for crossed research")
         parser.add_argument("-series", help="to show or download series")
         parser.add_argument("level", help="Enter query level : 'study' or 'series'")
+        parser.add_argument("-instance_uid", help="Enter study instance uid or series instance uid")
+
         args = parser.parse_args()
         if args.action == "search" :
             criteria_kwargs = {args.search_field: args.value}
@@ -44,9 +48,17 @@ def main():
                 print()
 
         elif args.action == "download":
-            download = DownloadAction()
-            download.execute(args.search_field)
-
+            criteria_kwargs = {args.search_field: args.value}
+            if args.second_search_field and args.second_value:
+                criteria_kwargs[args.second_search_field] = args.second_value
+            criteria = SearchCriteria(**criteria_kwargs)
+            results = DownloadAction(criteria, args.instance_uid, args.level)
+            results.execute()
+            # results = results.execute()
+            # for idx, result in enumerate(results, 1):
+            #     print(f"[{green(idx)}] {result}")
+            #     print()
+            # select_download_data(args.instance_uid)
 
 
 # for search, examples
@@ -61,4 +73,7 @@ def main():
 if __name__ == "__main__":
     # test_find_logic()
     # test_find_connection()
+    _start = time.time()
     main()
+    tme = (time.time() - _start) / 60
+    print(f"\n⏱️  Temps d'exécution: {tme:.2f} minutes")

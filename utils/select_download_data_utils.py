@@ -10,7 +10,9 @@ def download_data(filtered_series):
     download_choice = input(f"\n{blue(Messages.START_DOWNLOAD)}")
     if download_choice.lower() == 'y':
         for serie in filtered_series:
-            success = controller.get(serie.SeriesInstanceUID)
+            # success = controller.get(serie.SeriesInstanceUID)
+            # just for UI :
+            success = controller.get("series", serie.SeriesInstanceUID)
             # time.sleep(1)
             print(green(Symbols.SUCCESS) if success else red(Symbols.FAILURE))
 
@@ -60,23 +62,53 @@ def filter_series_by_description(all_series):
         except (ValueError, IndexError):
             print(red(Messages.INVALID_FORMAT))
 
-def select_data(selection):
-    indices = [int(x.strip()) for x in selection.split(',')]
-    selected_studies = controller.select_studies_by_index(indices)
+# def select_data(selection):
+#     indices = [int(x.strip()) for x in selection.split(',')]
+#     selected_studies = controller.select_studies_by_index(indices)
     
-    all_series = []
-    for study in selected_studies:
-        series = controller.get_series_for_study(study.StudyInstanceUID)
-        all_series.extend(series)
-    return all_series
+#     all_series = []
+#     for study in selected_studies:
+#         series = controller.get_series_for_study(study.StudyInstanceUID)
+#         all_series.extend(series)
+#     return all_series
 
-def select_download_data(level):
+def select_data(selection, level = None):
+    if level == "series":
+        indices = [int(x.strip()) for x in selection.split(',')]
+        selected_studies = controller.select_studies_by_index(indices)
+        
+        all_series = []
+        for study in selected_studies:
+            series = controller.get_series_for_study(study.StudyInstanceUID)
+            all_series.extend(series)
+        return all_series
+    
+    elif level == "study":
+        indices = [int(x.strip()) for x in selection.split(',')]
+        selected_studies = controller.select_studies_by_index(indices)
+        
+        all_series = []
+        for study in selected_studies:
+            series = controller.get_series_for_study(study.StudyInstanceUID)
+            all_series.extend(series)
+        return all_series
+    else : #UI
+        indices = [int(x.strip()) for x in selection.split(',')]
+        selected_studies = controller.select_studies_by_index(indices)
+        
+        all_series = []
+        for study in selected_studies:
+            series = controller.get_series_for_study(study.StudyInstanceUID)
+            all_series.extend(series)
+        return all_series
+    
+def select_download_data(level = None):
     while True:
         print(f"\n{Messages.WHICH_STUDIES}")
         selection = input(Messages.ENTER_INDICES)
         
         try:
-            all_series = select_data(selection)
+            all_series = select_data(selection, level)
             filtered_series = filter_series_by_description(all_series)
 
             if filtered_series == "BACK" or len(filtered_series) == 0:
@@ -85,7 +117,7 @@ def select_download_data(level):
             
             print(f"\n{len(filtered_series)} {Messages.SERIES_SELECTED}")
             for serie in filtered_series:
-                print(f"  - {serie.get('SeriesDescription', 'N/A')}")
+                print(f"  - {serie.get('SeriesDescription', 'N/A')}") #get de Python
             download_data(filtered_series)
             return
         except ValueError:

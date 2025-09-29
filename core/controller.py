@@ -10,7 +10,7 @@ class DicomController:
     def __init__(self, output_dir="tmp", config=None, get_service=None, find_service=None):
         self.output_dir = output_dir
         self.config = config or TelemisConfig
-        self.get_service = get_service or self._create_default_get_service()
+        # self.get_service = get_service or self._create_default_get_service()
         self.find_service = find_service or self._create_default_find_service()
         
         self._current_search_results = []
@@ -26,14 +26,16 @@ class DicomController:
             
         return selected_studies
 
-    def _create_default_get_service(self):
-        return GetData(self.output_dir, self.config)
+    # def _create_default_get_service(self):
+    #     return GetData(self.output_dir, self.config, )
     
     def _create_default_find_service(self):
         return FindData(self.config)
     
-    def get(self, series_uid):
-        return self.get_service.retrieve_data(series_uid)
+    def get(self, level, uid):
+        # return self.get_service.retrieve_data(uid, level)
+        get_my_data = GetData(self.output_dir, self.config, level)
+        return get_my_data.retrieve_data(uid)
 
     def find(self, search_criteria: SearchCriteria): 
         results = self.find_service.search_data(search_criteria)
